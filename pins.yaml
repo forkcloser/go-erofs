@@ -11,7 +11,7 @@
 pins:
   - name: mkfs-erofs-linux-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-amd64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -20,7 +20,7 @@ pins:
       sha256: 15e24ff6fd11549160b4bd8422ce0fe25957191d4616df7cae041fee0943619d
   - name: mkfs-erofs-linux-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-arm64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -29,7 +29,7 @@ pins:
       sha256: cfba54a7a35da4bfa357517e047aed0164eeaac0f325d82c1e00a240b03cae17
   - name: mkfs-erofs-darwin-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-darwin-arm64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -38,7 +38,7 @@ pins:
       sha256: 0a68253d87daf486310f9928b1a9674cad63e2416a1171269628764ae20e14f4
   - name: mkfs-erofs-windows-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-amd64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -47,7 +47,7 @@ pins:
       sha256: 43c4d31c5e345f9318effe274940e2a1fd8a0dfb50b6e71571377f0f2bdda12c
   - name: mkfs-erofs-windows-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-arm64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
