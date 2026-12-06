@@ -440,8 +440,8 @@ func lookupNoFollow(ref *erofsspec.Image, path string) (*erofsspec.Inode, error)
 	}
 
 	dir, name := "", path
-	if i := strings.LastIndexByte(path, '/'); i >= 0 {
-		dir, name = path[:i], path[i+1:]
+	if before, after, ok := strings.CutLast(path, "/"); ok {
+		dir, name = before, after
 	}
 
 	parent, err := ref.Resolve(dir, kernelMaxLinks)

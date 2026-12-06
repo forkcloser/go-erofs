@@ -635,7 +635,7 @@ func (img *image) ReadDir(name string) ([]fs.DirEntry, error) {
 		return nil, &fs.PathError{Op: "readdir", Path: name, Err: ErrNotDirectory}
 	}
 
-	d := &dir{file: file{img: img, name: basename, nid: nid, ftype: ftype}}
+	d := &dir{img: img, name: basename, nid: nid, ftype: ftype}
 
 	entries, err := d.ReadDir(-1)
 	if err != nil {
@@ -1902,12 +1902,10 @@ func (img *image) resolve(op, name string, follow bool) (nid uint64, ftype fs.Fi
 		}
 
 		d := &dir{
-			file: file{
-				img:   img,
-				name:  basename,
-				nid:   nid,
-				ftype: ftype,
-			},
+			img:   img,
+			name:  basename,
+			nid:   nid,
+			ftype: ftype,
 		}
 
 		entNid, entFtype, err := d.lookup(basename)
