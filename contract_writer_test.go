@@ -486,8 +486,8 @@ func (b wBuilt) inodeOf(tb testing.TB, path string) *erofsspec.Inode {
 	tb.Helper()
 
 	dir, name := "", path
-	if i := strings.LastIndexByte(path, '/'); i >= 0 {
-		dir, name = path[:i], path[i+1:]
+	if before, after, ok := strings.CutLast(path, "/"); ok {
+		dir, name = before, after
 	}
 
 	parent, err := b.ref.Resolve(dir, kernelMaxLinks)
