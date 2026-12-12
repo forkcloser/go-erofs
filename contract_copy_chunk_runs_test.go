@@ -41,7 +41,7 @@ func laidChunkedInRuns(chunks int64, format uint32) *laidImage {
 // held a chunk at a time, in 1.2 MB, and with indexes in 83 KiB, the list
 // keeping the room of its last growth.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractCopyHoldsChunksThatFollowAsOneRun(t *testing.T) {
 	const (
 		chunks = 1 << 16
@@ -54,14 +54,15 @@ func TestContractCopyHoldsChunksThatFollowAsOneRun(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		before := liveHeap()
 		w := erofs.Create(&sink{})
 
-		if err := w.CopyFrom(fsys, erofs.MetadataOnly()); err != nil {
+		held := leftBy(func() { err = w.CopyFrom(fsys, erofs.MetadataOnly()) })
+
+		if err != nil {
 			t.Fatal(err)
 		}
 
-		if held := liveHeap() - before; held > budget {
+		if held > budget {
 			t.Errorf("format %#x: a metadata-only copy of a file of %d chunks in %d runs holds %d bytes; want under %d",
 				format, chunks, chunks/16, held, budget)
 		}
