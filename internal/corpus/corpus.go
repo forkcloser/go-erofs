@@ -34,6 +34,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/forkcloser/go-xos"
 )
 
 // Node is one entry of the described tree. Type is a tar type flag; Link
@@ -614,7 +616,7 @@ func Mkfs(tb testing.TB, name string, args []string, tarball []byte) Image {
 	out := filepath.Join(dir, "out.erofs")
 	blob := filepath.Join(dir, "blob.bin")
 
-	if err := os.WriteFile(src, tarball, 0o600); err != nil {
+	if err := xos.WriteFile(src, tarball, 0o600); err != nil {
 		tb.Fatal(err)
 	}
 
@@ -634,13 +636,13 @@ func Mkfs(tb testing.TB, name string, args []string, tarball []byte) Image {
 
 	var err error
 
-	im.Img, err = os.ReadFile(out) // #nosec G304 -- the image mkfs.erofs just wrote under TempDir
+	im.Img, err = xos.ReadFile(out)
 	if err != nil {
 		tb.Fatal(err)
 	}
 
 	if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--blobdev=") }) {
-		im.Blob, err = os.ReadFile(blob) // #nosec G304 -- the blob mkfs.erofs just wrote under TempDir
+		im.Blob, err = xos.ReadFile(blob)
 		if err != nil {
 			tb.Fatal(err)
 		}
@@ -730,13 +732,13 @@ func fsckRun(tb testing.TB, tool string, im Image) error {
 	out := filepath.Join(dir, "out.erofs")
 	args := []string{out}
 
-	if err := os.WriteFile(out, im.Img, 0o600); err != nil {
+	if err := xos.WriteFile(out, im.Img, 0o600); err != nil {
 		tb.Fatal(err)
 	}
 
 	for i, dev := range im.Extra() {
 		blob := filepath.Join(dir, "dev"+strconv.Itoa(i)+".bin")
-		if err := os.WriteFile(blob, dev, 0o600); err != nil {
+		if err := xos.WriteFile(blob, dev, 0o600); err != nil {
 			tb.Fatal(err)
 		}
 
