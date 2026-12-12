@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -64,6 +65,75 @@ func liveHeap() int64 {
 	runtime.ReadMemStats(&m)
 
 	return int64(m.HeapAlloc)
+}
+
+// leftBy is the bytes still allocated, once what nothing refers to is
+// collected, of what the package allocated while do ran. The process's live
+// heap does not tell it: the runtime allocates there too, for each goroutine
+// it parks, the collector's own among them. A budget leaves room for what
+// the runtime allocates under the package's own calls: the table of a type
+// switch or assertion, of tens of bytes, built one miss in a thousand.
+func leftBy(do func()) int64 {
+	// The rate is the process's, and only at this one is every allocation in
+	// the profile: a test that measures runs beside no other.
+	rate := runtime.MemProfileRate
+	runtime.MemProfileRate = 1 //nolint:reassign // the rate is set by assigning it
+
+	defer func() { runtime.MemProfileRate = rate }() //nolint:reassign // the rate is set by assigning it
+
+	before := inUseOfPackage()
+
+	do()
+
+	return inUseOfPackage() - before
+}
+
+// inUseOfPackage is the bytes in use that the memory profile has under a
+// function of the package.
+func inUseOfPackage() int64 {
+	// Twice: what a sync.Pool was given back outlives one collection.
+	for range 2 {
+		//revive:disable-next-line:call-to-gc // the profile is of what a collection left
+		runtime.GC()
+	}
+
+	records := []runtime.MemProfileRecord{}
+
+	// The profile is asked for again while it has more records than there
+	// is room for: making the room is an allocation, and may add one.
+	n, ok := runtime.MemProfile(nil, false)
+	for !ok {
+		records = make([]runtime.MemProfileRecord, 2*n)
+		n, ok = runtime.MemProfile(records, false)
+	}
+
+	own := reflect.TypeFor[erofs.Writer]().PkgPath() + "."
+
+	var inUse int64
+
+	for i := range records[:n] {
+		if under(records[i].Stack(), own) {
+			inUse += records[i].InUseBytes()
+		}
+	}
+
+	return inUse
+}
+
+// under says a stack has a function whose name starts with prefix.
+func under(stack []uintptr, prefix string) bool {
+	frames := runtime.CallersFrames(stack)
+
+	for {
+		frame, more := frames.Next()
+		if strings.HasPrefix(frame.Function, prefix) {
+			return true
+		}
+
+		if !more {
+			return false
+		}
+	}
 }
 
 // heldByCopy is what a Writer holds once it has copied img, until Close.
