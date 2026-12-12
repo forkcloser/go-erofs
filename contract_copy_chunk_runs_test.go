@@ -56,8 +56,7 @@ func TestContractCopyHoldsChunksThatFollowAsOneRun(t *testing.T) {
 
 		w := erofs.Create(&sink{})
 
-		held := leftBy(func() { err = w.CopyFrom(fsys, erofs.MetadataOnly()) })
-
+		held, err := leftBy(func() error { return w.CopyFrom(fsys, erofs.MetadataOnly()) })
 		if err != nil {
 			t.Fatal(err)
 		}

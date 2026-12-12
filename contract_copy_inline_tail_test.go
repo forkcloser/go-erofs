@@ -49,7 +49,7 @@ func inlineContent(i, size int) []byte {
 // bytes until Close reads them: four thousand files of 500 bytes cost the
 // copy under 64 bytes a file more than four thousand of 5.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractMetadataOnlyCopyHoldsNoFileData(t *testing.T) {
 	const files = 4000
 

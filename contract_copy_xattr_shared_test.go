@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"reflect"
@@ -52,28 +53,17 @@ func copyRoutes() map[string][]erofs.CopyOpt {
 	}
 }
 
-// liveHeap is the bytes the process holds once what nothing refers to is
-// collected.
-func liveHeap() int64 {
-	// Twice: the first run's finalizers free what the second collects.
-	for range 2 {
-		//revive:disable-next-line:call-to-gc // the measure is of what is live, which only a collection tells
-		runtime.GC()
-	}
-
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-
-	return int64(m.HeapAlloc)
-}
-
 // leftBy is the bytes still allocated, once what nothing refers to is
-// collected, of what the package allocated while do ran. The process's live
+// collected, of what the package allocated while do ran, and what do
+// answered, which is not collected before they are read. The process's live
 // heap does not tell it: the runtime allocates there too, for each goroutine
 // it parks, the collector's own among them. A budget leaves room for what
 // the runtime allocates under the package's own calls: the table of a type
-// switch or assertion, of tens of bytes, built one miss in a thousand.
-func leftBy(do func()) int64 {
+// switch or assertion, of tens of bytes, built one miss in a thousand. What
+// the package allocated before do and let go of while it ran is taken off
+// only where the profile had it, one block in many at the rate a process
+// starts with: the reading can be lower for it, never higher.
+func leftBy[T any](do func() T) (int64, T) {
 	// The rate is the process's, and only at this one is every allocation in
 	// the profile: a test that measures runs beside no other.
 	rate := runtime.MemProfileRate
@@ -83,9 +73,31 @@ func leftBy(do func()) int64 {
 
 	before := inUseOfPackage()
 
-	do()
+	answer := do()
 
-	return inUseOfPackage() - before
+	return inUseOfPackage() - before, answer
+}
+
+// holding is a Writer on out that fill has filled, and the bytes it holds
+// of what the package allocated while it was made and filled.
+func holding(t *testing.T, out io.WriteSeeker, fill func(w *erofs.Writer) error) (*erofs.Writer, int64) {
+	t.Helper()
+
+	type filled struct {
+		w   *erofs.Writer
+		err error
+	}
+
+	held, made := leftBy(func() filled {
+		w := erofs.Create(out)
+
+		return filled{w: w, err: fill(w)}
+	})
+	if made.err != nil {
+		t.Fatal(made.err)
+	}
+
+	return made.w, held
 }
 
 // inUseOfPackage is the bytes in use that the memory profile has under a
@@ -142,14 +154,7 @@ func heldByCopy(t *testing.T, img []byte, opts ...erofs.CopyOpt) int64 {
 
 	src := openWithDevices(t, img)
 
-	before := liveHeap()
-	w := erofs.Create(&testBuffer{})
-
-	if err := w.CopyFrom(src, opts...); err != nil {
-		t.Fatal(err)
-	}
-
-	held := liveHeap() - before
+	w, held := holding(t, &testBuffer{}, func(w *erofs.Writer) error { return w.CopyFrom(src, opts...) })
 
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
@@ -164,7 +169,7 @@ func heldByCopy(t *testing.T, img []byte, opts ...erofs.CopyOpt) int64 {
 // label of 216 bytes cost the copy under sixteen bytes a file more than the
 // same files without one.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractCopyHoldsOnceTheAttributesItsFilesShare(t *testing.T) {
 	const files = 20000
 
@@ -391,7 +396,7 @@ func TestContractCopyRefusesAnAttributeListedTwiceWhereverItIs(t *testing.T) {
 // kilobytes of attribute of their own are eight megabytes held after the
 // copy, and under a tenth of that once the files are removed.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractAFileRemovedAfterACopyTakesItsAttributesWithIt(t *testing.T) {
 	const files = 2000
 
@@ -403,25 +408,28 @@ func TestContractAFileRemovedAfterACopyTakesItsAttributesWithIt(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			src := openWithDevices(t, img)
 
-			before := liveHeap()
-			w := erofs.Create(&testBuffer{})
+			w, held := holding(t, &testBuffer{}, func(w *erofs.Writer) error { return w.CopyFrom(src, opts...) })
 
-			if err := w.CopyFrom(src, opts...); err != nil {
-				t.Fatal(err)
-			}
-
-			held := liveHeap() - before
 			if held < files*4000 {
 				t.Fatalf("the copy holds %d bytes; the test wants the attributes held, %d at least", held, files*4000)
 			}
 
-			for i := range files {
-				if err := w.Remove(fmt.Sprintf("/f%05d", i)); err != nil {
-					t.Fatal(err)
+			// What the removals free is of the first measure, where every
+			// allocation was in the profile: all of it is taken off.
+			freed, err := leftBy(func() error {
+				for i := range files {
+					if err := w.Remove(fmt.Sprintf("/f%05d", i)); err != nil {
+						return err
+					}
 				}
+
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
 			}
 
-			if left := liveHeap() - before; left > held/10 {
+			if left := held + freed; left > held/10 {
 				t.Errorf(
 					"the Writer holds %d bytes of the %d it held before its files were removed; want under a tenth",
 					left,
@@ -498,7 +506,7 @@ func TestContractCopyOfFilesWithAttributesOfTheirOwn(t *testing.T) {
 // one, are an image of 640 KiB: the copy holds under three times that,
 // where a copy of each file's own values is over seventy times.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractCopyHoldsOnceAValueFilesNameAmongOthers(t *testing.T) {
 	const (
 		attrs = 200
