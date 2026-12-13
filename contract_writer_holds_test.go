@@ -41,42 +41,33 @@ func heldTree(longer int) (tree fstest.MapFS, names, paths int) {
 // That is so of a Writer given nothing, and, for a tree of ten
 // thousand files, of a source that is not an image, of an image copied
 // with its data and of one copied metadata-only, with paths of 13 bytes
-// and of 213. A symbolic link's target comes on top, in the size the
-// allocator rounds it up to, a quarter more at most: ten thousand links to
-// targets of 3900 bytes, which it rounds to 4096. So do sixteen bytes for
-// each run of blocks that follow each other in a file a metadata-only copy
-// leaves in its source, a file of 65536 chunks in runs of two, with a block
-// map, or in a file that has holes, copied with its data: 16384 chunks,
-// data and a hole in turn. An image that was copied stays open, whichever
-// way it was: under 1 KiB of its own, three thousand images of one file
-// each; and under 1.5 MiB of what it kept of its shared attributes, three
-// hundred files that carry, three by three, 25500 attributes of the image's
-// shared area, read by the caller, copied both ways and let go of.
+// and of 213. What it holds is what the package allocated and has not let
+// go of: a string the caller made and the Writer keeps is not in it. A
+// symbolic link's target is such a string, of which the Writer makes no
+// copy: ten thousand links to targets of 3900 bytes. Sixteen bytes come on
+// top for each run of blocks that follow each other in a file a
+// metadata-only copy leaves in its source, a file of 65536 chunks in runs
+// of two, with a block map, or in a file that has holes, copied with its
+// data: 16384 chunks, data and a hole in turn. An image that was copied
+// stays open, whichever way it was: under 1 KiB of its own, three thousand
+// images of one file each; and under 1.5 MiB of what it kept of its shared
+// attributes, three hundred files that carry, three by three, 25500
+// attributes of the image's shared area, read by the caller, copied both
+// ways and let go of.
 //
-//nolint:paralleltest // measures the process's live heap and allocations; a parallel test's would count in them
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 	const fixed = 2 << 10
 
-	// A thousand of them: one Writer's two kilobytes are under what the
-	// rest of the process moves between two measures.
 	t.Run("nothing but the root", func(t *testing.T) {
-		const writers = 1000
+		w, held := holding(t, &sink{}, func(*erofs.Writer) error { return nil })
 
-		before := liveHeap()
-		held := make([]*erofs.Writer, 0, writers)
-
-		for range writers {
-			held = append(held, erofs.Create(&sink{}))
+		if held > fixed+512+1 {
+			t.Errorf("a Writer given nothing holds %d bytes; want %d at most", held, fixed+512+1)
 		}
 
-		if each := (liveHeap() - before) / writers; each > fixed+512+1 {
-			t.Errorf("a Writer given nothing holds %d bytes; want %d at most", each, fixed+512+1)
-		}
-
-		for _, w := range held {
-			if err := w.Close(); err != nil {
-				t.Fatal(err)
-			}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
 		}
 	})
 
@@ -102,16 +93,10 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 
 			from := source()
 
-			before := liveHeap()
-			w := erofs.Create(&sink{})
-
-			if err := w.CopyFrom(from); err != nil {
-				t.Fatal(err)
-			}
+			w, held := holding(t, &sink{}, func(w *erofs.Writer) error { return w.CopyFrom(from) })
 
 			// A slash and five bytes of name each, the root's one; two runs a
 			// file at most, sixteen bytes each and their quarter.
-			held := liveHeap() - before
 			if most := int64(fixed + 512 + files*768 + 1 + files*6 + files*2*16*5/4); held > most {
 				t.Errorf(
 					"the Writer holds %d bytes for %d files, %d each; want %d at most",
@@ -168,15 +153,12 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			before := liveHeap()
-			w := erofs.Create(&sink{})
-
-			// In a function of its own: the image is in no variable of
-			// this one once it returns.
-			func() {
+			// The image is in a variable of the function that fills, and
+			// in none of this one.
+			w, held := holding(t, &sink{}, func(w *erofs.Writer) error {
 				from := openWithDevices(t, made.Bytes())
 
-				if err := fs.WalkDir(from, ".", func(name string, _ fs.DirEntry, err error) error {
+				err := fs.WalkDir(from, ".", func(name string, _ fs.DirEntry, err error) error {
 					if err != nil {
 						return err
 					}
@@ -184,19 +166,17 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 					_, err = fs.Stat(from, name)
 
 					return err
-				}); err != nil {
-					t.Fatal(err)
+				})
+				if err != nil {
+					return err
 				}
 
-				if err := w.CopyFrom(from, opts...); err != nil {
-					t.Fatal(err)
-				}
-			}()
+				return w.CopyFrom(from, opts...)
+			})
 
 			// A list for each group, 32 bytes an attribute and the
 			// allocator's quarter; each name of 13 bytes once, held in 16;
 			// the value once.
-			held := liveHeap() - before
 			most := int64(fixed + (3*groups+1)*768 + paths + groups*attrs*32*5/4 + groups*attrs*16 + 8 + image)
 
 			if held > most {
@@ -239,16 +219,15 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 			sources = append(sources, made.Bytes())
 		}
 
-		before := liveHeap()
-		w := erofs.Create(&sink{})
-
-		for _, source := range sources {
-			if err := w.CopyFrom(openWithDevices(t, source), erofs.MetadataOnly()); err != nil {
-				t.Fatal(err)
+		w, held := holding(t, &sink{}, func(w *erofs.Writer) error {
+			for _, source := range sources {
+				if err := w.CopyFrom(openWithDevices(t, source), erofs.MetadataOnly()); err != nil {
+					return err
+				}
 			}
-		}
 
-		held := liveHeap() - before
+			return nil
+		})
 
 		runtime.KeepAlive(sources)
 
@@ -272,22 +251,22 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 		tail := strings.Repeat("t", target-6)
 		paths := 1
 
-		before := liveHeap()
-		w := erofs.Create(&sink{})
+		w, held := holding(t, &sink{}, func(w *erofs.Writer) error {
+			for i := range links {
+				name := fmt.Sprintf("/s%05d", i)
+				paths += len(name)
 
-		for i := range links {
-			name := fmt.Sprintf("/s%05d", i)
-			paths += len(name)
-
-			if err := w.Symlink(fmt.Sprintf("%05d/%s", i, tail), name); err != nil {
-				t.Fatal(err)
+				if err := w.Symlink(fmt.Sprintf("%05d/%s", i, tail), name); err != nil {
+					return err
+				}
 			}
-		}
 
-		held := liveHeap() - before
-		if most := int64(fixed + (links+1)*512 + paths + links*target*5/4); held > most {
+			return nil
+		})
+
+		if most := int64(fixed + (links+1)*512 + paths); held > most {
 			t.Errorf(
-				"the Writer holds %d bytes for %d links to targets of %d bytes; want %d at most",
+				"the Writer holds %d bytes of its own for %d links to targets of %d bytes; want %d at most",
 				held,
 				links,
 				target,
@@ -312,14 +291,8 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 		img, _ := laidChunkedImage(0, 0, starts)
 		fsys := openWithDevices(t, img)
 
-		before := liveHeap()
-		w := erofs.Create(&sink{})
+		w, held := holding(t, &sink{}, func(w *erofs.Writer) error { return w.CopyFrom(fsys, erofs.MetadataOnly()) })
 
-		if err := w.CopyFrom(fsys, erofs.MetadataOnly()); err != nil {
-			t.Fatal(err)
-		}
-
-		held := liveHeap() - before
 		if most := int64(fixed + 2*512 + len("/") + len("/f") + chunks/2*16*5/4); held > most {
 			t.Errorf(
 				"the Writer holds %d bytes for a file of %d runs left in its source; want %d at most",
@@ -349,14 +322,8 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 		img, _ := laidChunkedImage(0, 0, starts)
 		fsys := openWithDevices(t, img)
 
-		before := liveHeap()
-		w := erofs.Create(&sink{})
+		w, held := holding(t, &sink{}, func(w *erofs.Writer) error { return w.CopyFrom(fsys) })
 
-		if err := w.CopyFrom(fsys); err != nil {
-			t.Fatal(err)
-		}
-
-		held := liveHeap() - before
 		if most := int64(fixed + 2*512 + len("/") + len("/f") + chunks*16*5/4); held > most {
 			t.Errorf(
 				"the Writer holds %d bytes for a file of %d runs, half of them holes; want %d at most",
@@ -397,14 +364,8 @@ func TestContractWriterHoldsUnder512BytesANameAndItsPath(t *testing.T) {
 			t.Run(fmt.Sprintf("%s, paths %d bytes longer", route, longer), func(t *testing.T) {
 				from, opts := source()
 
-				before := liveHeap()
-				w := erofs.Create(&sink{})
+				w, held := holding(t, &sink{}, func(w *erofs.Writer) error { return w.CopyFrom(from, opts...) })
 
-				if err := w.CopyFrom(from, opts...); err != nil {
-					t.Fatal(err)
-				}
-
-				held := liveHeap() - before
 				if most := int64(fixed + names*512 + paths); held > most {
 					t.Errorf(
 						"the Writer holds %d bytes for %d names of %d bytes of path in all, %d a name over its path; want under 512",

@@ -16,7 +16,7 @@ import (
 // the runs of data a second time besides, as the ranges to read: 436056
 // and 441360 bytes.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractCopyHoldsAHoledFilesRunsOnce(t *testing.T) {
 	const (
 		chunks = 1 << 14
@@ -39,14 +39,8 @@ func TestContractCopyHoldsAHoledFilesRunsOnce(t *testing.T) {
 
 		out := &testBuffer{}
 
-		before := liveHeap()
-		w := erofs.Create(out)
-
-		if err := w.CopyFrom(fsys); err != nil {
-			t.Fatal(err)
-		}
-
-		if held := liveHeap() - before; held > budget {
+		w, held := holding(t, out, func(w *erofs.Writer) error { return w.CopyFrom(fsys) })
+		if held > budget {
 			t.Errorf("format %#x: a copy of a file of %d runs, half of them holes, holds %d bytes; want under %d",
 				format, chunks, held, budget)
 		}

@@ -27,14 +27,7 @@ func underDir(dir, data string) fstest.MapFS {
 func heldByCopyOf(t *testing.T, src fstest.MapFS) int64 {
 	t.Helper()
 
-	before := liveHeap()
-	w := erofs.Create(&sink{})
-
-	if err := w.CopyFrom(src); err != nil {
-		t.Fatal(err)
-	}
-
-	held := liveHeap() - before
+	w, held := holding(t, &sink{}, func(w *erofs.Writer) error { return w.CopyFrom(src) })
 
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
@@ -51,7 +44,7 @@ func heldByCopyOf(t *testing.T, src fstest.MapFS) int64 {
 // directory whose name is 200 bytes longer cost the copy under 300 bytes a
 // file more, where the path held twice is over 400.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractCopyHoldsAFilesPathOnce(t *testing.T) {
 	short := heldByCopyOf(t, underDir("d", "ten bytes."))
 	long := heldByCopyOf(t, underDir("d"+strings.Repeat("x", 200), "ten bytes."))
@@ -66,7 +59,7 @@ func TestContractCopyHoldsAFilesPathOnce(t *testing.T) {
 // one, is where to open it, once: under 72 bytes a file, for the reading at
 // Close and for an Open before it alike.
 //
-//nolint:paralleltest // measures the process's live heap; a parallel test's would count in it
+//nolint:paralleltest // measures what the package allocated; a parallel test's would count in it
 func TestContractCopyHoldsOneThingForAFileItReadsAtClose(t *testing.T) {
 	empty := heldByCopyOf(t, underDir("d", ""))
 	read := heldByCopyOf(t, underDir("d", "ten bytes."))
