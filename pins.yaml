@@ -13,44 +13,44 @@ pins:
     renovate: github-releases packcloser/testbin
     version: 0.5.2
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-amd64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
     digest:
       version: 0.5.2
-      source: acfcde5e64f4181dc93e600010390981769459884d97dadf7ffe6014d49629df
+      source: 93c23d9aabe3998d39db5bf900b144a29ff9d5d31acef59b387abfac4dc43c25
       sha256: 15e24ff6fd11549160b4bd8422ce0fe25957191d4616df7cae041fee0943619d
   - name: mkfs-erofs-linux-arm64
     renovate: github-releases packcloser/testbin
     version: 0.5.2
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-arm64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
     digest:
       version: 0.5.2
-      source: cc1020ed17a83468e12656b5eb95f65f9b06755d7393ebd72f382b2123b709d3
+      source: 7e0ca955eefee23e910324fa938f50d24c625845be28b05480978369625a5c13
       sha256: cfba54a7a35da4bfa357517e047aed0164eeaac0f325d82c1e00a240b03cae17
   - name: mkfs-erofs-darwin-arm64
     renovate: github-releases packcloser/testbin
     version: 0.5.2
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-darwin-arm64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
     digest:
       version: 0.5.2
-      source: 2235ebd002ba0823a22fdff97213173bb0c5ecb39cfc608c443256228cf74957
+      source: c2ef7fde28d21489a2e73792e37d7f7c4071651cdf88babfeda1da02f51f4382
       sha256: 0a68253d87daf486310f9928b1a9674cad63e2416a1171269628764ae20e14f4
   - name: mkfs-erofs-windows-amd64
     renovate: github-releases packcloser/testbin
     version: 0.5.2
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-amd64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
     digest:
       version: 0.5.2
-      source: 8eb9620d75ef7ea38dbc1fd7087e45937338e79657d146405a5a23c9ea976ab5
+      source: 2ca808a389882abce8f2184eff76d7a373f7ed7f9b16aa235e08cdd2329214e4
       sha256: 43c4d31c5e345f9318effe274940e2a1fd8a0dfb50b6e71571377f0f2bdda12c
   - name: mkfs-erofs-windows-arm64
     renovate: github-releases packcloser/testbin
     version: 0.5.2
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-arm64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
     digest:
       version: 0.5.2
-      source: ec6f9a4425f9947827d6796669e96a59b51767355825fd9f13e44b55e79815e7
+      source: 7e6784b7bc8ba525bc2003e824f7ac47b0295953c61a030de49625755c8e9d1c
       sha256: 7c970a656775ff587f3a6aa086a6db9ef225c40968c53dc8b645641ed63b4191
