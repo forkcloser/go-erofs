@@ -1287,7 +1287,7 @@ func checkEditedCopy(t *testing.T, im corpus.Image, img []byte, label string) in
 	if ref, perr := erofsspec.Parse(img, im.Extra()...); perr == nil {
 		dirs[ref.Super.RootNid] = true
 
-		unsorted, _ = referenceWalk(ref, func(e erofsspec.Entry) error {
+		unsorted, _, _ = referenceWalk(ref, func(e erofsspec.Entry) error {
 			if e.Inode != nil && e.Inode.IsRegular() && e.Inode.Size > 0 {
 				declared += min(e.Inode.Size, maxEditedCopyBytes+1)
 			}

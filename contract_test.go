@@ -1235,6 +1235,16 @@ func judge(ref, got verdict) string {
 			return ""
 		case (got.class == "corrupt" || got.class == "invalid") && ref.sharedOut:
 			return ""
+		case slices.ContainsFunc(ref.searched, func(class string) bool {
+			as := ref
+			as.class = class
+
+			return judge(as, got) == ""
+		}):
+			// A refusal of what one search finds in a directory out of
+			// order and another misses: held as the image's would be, had
+			// every search found the name.
+			return ""
 		default:
 			return "the reader refuses a sound image"
 		}
@@ -1294,6 +1304,12 @@ type verdict struct {
 	nidOut         bool // an entry whose reachability is the search's (a block out of name order) names an inode a search that finds it refuses: past the image, unreadable, or of another type
 	extentsOut     bool // a file whose map runs past its device, which the package refuses at Stat and the kernel at the read
 	complete       bool // the image holds every block its superblock declares: a structure past its end points outside it
+
+	// searched is the classes of the reference's refusals of what a name
+	// in or below a directory out of order leads to: a search meets them
+	// when it finds the name, and the reader's and the reference's do not
+	// find the same names there.
+	searched []string
 }
 
 // TestContractReferenceWithoutDevices: an image declaring extra devices and
@@ -2273,26 +2289,10 @@ func referenceVerdict(img, blob []byte) verdict {
 	}
 	h := &strings.Builder{}
 
-	v.unsortedDir, err = referenceWalk(ref, func(e erofsspec.Entry) error {
+	// read marks what one inode holds that the package refuses and the
+	// kernel serves, and writes what the reference reads of it.
+	read := func(e erofsspec.Entry, h *strings.Builder) error {
 		in := e.Inode
-		if in == nil {
-			fmt.Fprintf(h, "%s|unreachable\n", e.Path)
-
-			// On a directory block out of order, which search finds the
-			// name is the search's; the reference's missed it, or found
-			// it on an inode past the image, and the reader's may find
-			// it, and then reads the dirent's inode. One past the image is
-			// what the kernel's lookup would fail on with an I/O error; one
-			// the kernel's iget refuses, or whose type the dirent's
-			// contradicts, the reader refuses as corrupt all the same.
-			if direntNidOut(ref, e.Dir.Nid, len(img)) {
-				v.nidOut = true
-			} else if found, ierr := ref.Inode(e.Dir.Nid); ierr != nil || e.Dir.Type != direntTypeOf(found) {
-				v.nidOut = true
-			}
-
-			return nil
-		}
 
 		// The 48-bit layout's mark on an inode which the package names as
 		// not implemented: a 48-bit chunk map. A start block's high half
@@ -2372,11 +2372,81 @@ func referenceVerdict(img, blob []byte) verdict {
 		}
 
 		return referenceContent(ref, in, h, &v.extentsOut)
+	}
+
+	// On a directory block out of order, which search finds the name is
+	// the search's; the reference's missed it, or found it on an inode
+	// past the image, and the reader's may find it, and a copy takes it
+	// from the listing: each then reads the dirent's inode. One past the
+	// image is what the kernel's lookup would fail on with an I/O error;
+	// one the kernel's iget refuses, or whose type the dirent's
+	// contradicts, the reader refuses as corrupt all the same. One that
+	// reads is read whole, a directory with what it holds: its marks are
+	// the image's, and a refusal is what a search that finds the name
+	// meets, not a verdict on the image.
+	seen := map[uint64]bool{}
+
+	var missed func(e erofsspec.Entry)
+
+	missed = func(e erofsspec.Entry) {
+		if direntNidOut(ref, e.Dir.Nid, len(img)) {
+			v.nidOut = true
+
+			return
+		}
+
+		found, ierr := ref.Inode(e.Dir.Nid)
+		if ierr != nil || e.Dir.Type != direntTypeOf(found) {
+			v.nidOut = true
+
+			return
+		}
+
+		e.Inode = found
+		if rerr := read(e, &strings.Builder{}); rerr != nil {
+			v.searched = append(v.searched, referenceClass(rerr))
+
+			return
+		}
+
+		if !found.IsDir() || seen[found.Nid] {
+			return
+		}
+
+		seen[found.Nid] = true
+
+		dirents, derr := ref.Dirents(found)
+		if derr != nil {
+			return
+		}
+
+		for _, de := range dirents {
+			if name := string(de.Name); name != "." && name != ".." {
+				missed(erofsspec.Entry{Path: e.Path + "/" + name, Dir: de, Parent: found.Nid})
+			}
+		}
+	}
+
+	var refused []error
+
+	v.unsortedDir, refused, err = referenceWalk(ref, func(e erofsspec.Entry) error {
+		if e.Inode == nil {
+			fmt.Fprintf(h, "%s|unreachable\n", e.Path)
+			missed(e)
+
+			return nil
+		}
+
+		return read(e, h)
 	})
 	if err != nil {
 		v.class, v.err = referenceClass(err), err
 
 		return v
+	}
+
+	for _, rerr := range refused {
+		v.searched = append(v.searched, referenceClass(rerr))
 	}
 
 	v.class = "ok"
@@ -2430,21 +2500,27 @@ func TestDirentNidOut(t *testing.T) {
 // name looked up as the kernel looks it up, so that a name readdir lists
 // and namei cannot find (a directory block out of order) is "unreachable"
 // on both sides, with a nil Inode, and nothing below it is visited. A
-// directory already seen is not entered again.
-func referenceWalk(ref *erofsspec.Image, fn func(erofsspec.Entry) error) (unsorted bool, err error) {
+// directory already seen is not entered again. What fn refuses of an entry
+// in or below a directory out of order is returned as refused, the walk
+// going on past the entry: another search may not find the name that led
+// there, so the refusal is no verdict on the image.
+func referenceWalk(
+	ref *erofsspec.Image,
+	fn func(erofsspec.Entry) error,
+) (unsorted bool, refused []error, err error) {
 	root, err := ref.Inode(ref.Super.RootNid)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 
 	if !root.IsDir() {
-		return false, fmt.Errorf("%w: root", erofsspec.ErrNotDir)
+		return false, nil, fmt.Errorf("%w: root", erofsspec.ErrNotDir)
 	}
 
 	w := &refWalker{ref: ref, fn: fn, seen: map[uint64]bool{root.Nid: true}}
 	err = w.walk(root, "")
 
-	return w.unsorted, err
+	return w.unsorted, w.refused, err
 }
 
 type refWalker struct {
@@ -2453,8 +2529,10 @@ type refWalker struct {
 	seen     map[uint64]bool
 	unsorted bool // a directory's stored names were not strictly increasing
 	// dirUnsorted is unsorted for the directory whose entries are being
-	// visited: there, which names a search finds is the search's own.
+	// visited, or for one above it: there, which names a search finds is
+	// the search's own.
 	dirUnsorted bool
+	refused     []error
 }
 
 func (w *refWalker) walk(dir *erofsspec.Inode, prefix string) error {
@@ -2463,6 +2541,8 @@ func (w *refWalker) walk(dir *erofsspec.Inode, prefix string) error {
 		return err
 	}
 
+	// As the directory's own entry was visited: below one out of order.
+	below := w.dirUnsorted
 	dirUnsorted := false
 
 	for i := 1; i < len(dirents); i++ {
@@ -2480,7 +2560,7 @@ func (w *refWalker) walk(dir *erofsspec.Inode, prefix string) error {
 
 	for _, de := range dirents {
 		// Set per entry: entering a subdirectory below sets its own.
-		w.dirUnsorted = dirUnsorted
+		w.dirUnsorted = below || dirUnsorted
 		if err := w.entry(dir, de, prefix); err != nil {
 			return err
 		}
@@ -2516,6 +2596,12 @@ func (w *refWalker) entry(dir *erofsspec.Inode, de erofsspec.Dirent, prefix stri
 
 	e.Inode = in
 	if err := w.fn(e); err != nil {
+		if w.dirUnsorted {
+			w.refused = append(w.refused, err)
+
+			return nil
+		}
+
 		return err
 	}
 
