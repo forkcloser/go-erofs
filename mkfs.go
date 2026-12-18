@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 
 	"github.com/forkcloser/go-erofs/internal/builder"
 	"github.com/forkcloser/go-erofs/internal/disk"
