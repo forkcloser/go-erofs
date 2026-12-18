@@ -35,7 +35,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 )
 
 // Node is one entry of the described tree. Type is a tar type flag; Link
