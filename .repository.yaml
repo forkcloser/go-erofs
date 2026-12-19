@@ -1,0 +1,10 @@
+description: "Read and create EROFS filesystem images in pure Go through fs.FS. A fork of erofs/go-erofs hardened against untrusted images, corrected on several on-disk paths, and faster to read."
+topics:
+  - containers
+  - erofs
+  - filesystem
+  - filesystem-image
+  - fork
+  - go
+  - golang
+  - pure-go
