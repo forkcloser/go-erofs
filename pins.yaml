@@ -12,7 +12,7 @@
 pins:
   - name: mkfs-erofs-linux-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-amd64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
@@ -21,7 +21,7 @@ pins:
       sha256: 8a92d91d32064d4695d2b298ff5576c52a84e60421a598e88ed678b670d0915c
   - name: mkfs-erofs-linux-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
@@ -30,7 +30,7 @@ pins:
       sha256: a6906aef63cf76a817ae5eda31cacb8273a0e0b74838118fcd0b3f66e2a5358a
   - name: mkfs-erofs-darwin-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-darwin-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
@@ -39,7 +39,7 @@ pins:
       sha256: 34c63011a17552dee124412def61e3b48f016d9a3eae002354ad8e7b10617d63
   - name: mkfs-erofs-windows-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-amd64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
@@ -48,7 +48,7 @@ pins:
       sha256: 32ab6a391059908d720c23ae957cd6f3651f07c3da7548df12c27f044850bd89
   - name: mkfs-erofs-windows-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
