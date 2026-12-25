@@ -16,42 +16,42 @@ pins:
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-amd64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 29175fec670e99784734f49e83422bf1567c7284b80a46a76d6eb83145fba6bb
-      sha256: 8a92d91d32064d4695d2b298ff5576c52a84e60421a598e88ed678b670d0915c
+      version: 0.7.1
+      source: 3249a4c8d3adabd12c9a8cfcfa71098de824c6b3bce0a9d78ff4e78148db64e9
+      sha256: 71c8fc4bea9db592839fb2ce5c70b2d6f528acf8b7ced57d6fb06271021073a7
   - name: mkfs-erofs-linux-arm64
     renovate: github-releases packcloser/testbin
     version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-linux-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 9ba91705a63328d599b3aceb9b43244f620a3617d2f3388c34a6d7fba6452033
-      sha256: a6906aef63cf76a817ae5eda31cacb8273a0e0b74838118fcd0b3f66e2a5358a
+      version: 0.7.1
+      source: cf1af2177854eea4fa7f7f088c1aae30b54a783edabbbc0f0dbf13e148894456
+      sha256: 4465a3dc3badd511a4f2b9694427742ed1487bf222da91c5abdb4b4392e8a8bc
   - name: mkfs-erofs-darwin-arm64
     renovate: github-releases packcloser/testbin
     version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-darwin-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 7f4795a0e00f89d19fb6feb3c756bd3530623e0b6b0b8d0e20434a53b00113f1
-      sha256: 34c63011a17552dee124412def61e3b48f016d9a3eae002354ad8e7b10617d63
+      version: 0.7.1
+      source: 80cf22ce0e6d4107d974e0e257cd47df582c65c2e6733484d6bd525c6d4b026f
+      sha256: a1f2f0ff5fdfb786d5882e00e59b468ed41ced73daa96b4cca58d6b2330a65f0
   - name: mkfs-erofs-windows-amd64
     renovate: github-releases packcloser/testbin
     version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-amd64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 374ac23c12cfab4e21c179c2703b88ff0ff7a81607b2babbc2a4c51627b3bbb5
-      sha256: 32ab6a391059908d720c23ae957cd6f3651f07c3da7548df12c27f044850bd89
+      version: 0.7.1
+      source: 5fe9bbeb425e15f10f997d953e55dca35ab4e0045410f4a5cff534dd7e406c3c
+      sha256: 1df008b93e985363e14afb31d8ac551711ad76717beabdfa44610dc210e70e80
   - name: mkfs-erofs-windows-arm64
     renovate: github-releases packcloser/testbin
     version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/erofs-windows-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 3c14ba29863cc35ecbfa9e9c058f6a37823c42f35a8e5a0cf28220a646e56689
-      sha256: 6b9e3a56d8c71644bf1e1de619f98b89f3d75d58e737792d2b115a54875f876d
+      version: 0.7.1
+      source: 21ae324ed8322cab8c931a87631c1418918b96b3980be615239808e054b49904
+      sha256: fc94fb61c89a530abd8a51ce617ef9da1fdde13baff0cdfff0b2a823f354f769
